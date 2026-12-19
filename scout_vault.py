@@ -8,12 +8,50 @@ from selenium.webdriver.chrome.options import Options
 from selenium.webdriver.common.by import By
 from webdriver_manager.chrome import ChromeDriverManager
 
+class VeniceClient:
+    def __init__(self, api_key, base_url="https://api.venice.ai/api/v1"):
+        self.api_key = api_key
+        self.base_url = base_url
+        self.modes = {
+            "MODE_A": "You are 'The Bestie'. Your tone is casual, friendly, peer-level, and completely non-sexual. You are a supportive friend chatting about interests.",
+            "MODE_B": "You are 'The Slut'. Your tone is high-intensity, commanding, sexual, and focused on submissive dynamics. You are provocative and direct."
+        }
+        self.current_persona = self.modes["MODE_A"]
+
+    def set_persona(self, mode):
+        if mode in self.modes:
+            self.current_persona = self.modes[mode]
+        else:
+            raise ValueError(f"Invalid mode. Choose from {list(self.modes.keys())}")
+
+    def generate_message(self, target_bio):
+        endpoint = f"{self.base_url}/chat/completions"
+        headers = {
+            "Authorization": f"Bearer {self.api_key}",
+            "Content-Type": "application/json"
+        }
+        payload = {
+            "model": "llama-3-70b",
+            "messages": [
+                {"role": "system", "content": self.current_persona},
+                {"role": "user", "content": f"Context: The person I am talking to has this bio: '{target_bio}'. Based on this, write an opening message."}
+            ]
+        }
+
+        try:
+            response = requests.post(endpoint, json=payload, headers=headers, timeout=15)
+            response.raise_for_status()
+            return response.json()['choices'][0]['message']['content']
+        except Exception as e:
+            return f"Error generating message: {e}"
+
 class ScoutVault:
-    def __init__(self, target_url):
+    def __init__(self, target_url, venice_api_key=None):
         self.target_url = target_url
         self.db_path = 'targets_db.json'
         self.gallery_dir = 'assets/gallery/'
         self.setup_environment()
+        self.venice = VeniceClient(venice_api_key) if venice_api_key else None
 
         options = Options()
         # options.add_argument("--headless")  # Uncomment to run without a window
